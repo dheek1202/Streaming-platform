@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineSync — Watch Together</title>
+  <meta name="description" content="Watch movies with friends in perfect sync. Create a room, share the code, enjoy together with voice chat." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/index.css" />
+</head>
+<body>
+  <!-- Animated background -->
+  <div class="bg-scene">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <canvas id="stars"></canvas>
+  </div>
+
+  <main class="landing">
+    <!-- Logo -->
+    <header class="logo-wrap">
+      <div class="logo">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="40" height="40" rx="12" fill="url(#lg1)"/>
+          <path d="M13 14l14 6-14 6V14z" fill="white"/>
+          <circle cx="30" cy="12" r="4" fill="#06b6d4" opacity="0.9"/>
+          <defs>
+            <linearGradient id="lg1" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#7c3aed"/>
+              <stop offset="1" stop-color="#4f46e5"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <span>CineSync</span>
+      </div>
+      <p class="logo-tagline">Watch Together. Feel Together.</p>
+    </header>
+
+    <!-- Feature pills -->
+    <div class="pills">
+      <span class="pill">🎬 YouTube &amp; Direct Links</span>
+      <span class="pill">📁 Local Video Sharing</span>
+      <span class="pill">🎙️ Voice Chat</span>
+      <span class="pill">⚡ Real-time Sync</span>
+    </div>
+
+    <!-- Cards -->
+    <div class="cards">
+      <!-- Create Room -->
+      <div class="card" id="create-card">
+        <div class="card-icon">✨</div>
+        <h2>Create a Room</h2>
+        <p>Start a watch party and invite your friends with a shareable code.</p>
+        <div class="form-group">
+          <input type="text" id="create-username" placeholder="Your display name" maxlength="24" autocomplete="off" />
+        </div>
+        <button class="btn btn-primary" id="create-btn">
+          <span>Create Room</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+        <p class="error-msg" id="create-error"></p>
+      </div>
+
+      <div class="card-divider"><span>or</span></div>
+
+      <!-- Join Room -->
+      <div class="card" id="join-card">
+        <div class="card-icon">🚀</div>
+        <h2>Join a Room</h2>
+        <p>Enter a room code shared by your friend to jump right in.</p>
+        <div class="form-group">
+          <input type="text" id="join-username" placeholder="Your display name" maxlength="24" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <input type="text" id="join-code" placeholder="Room code (e.g. AB12CD)" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:4px;font-weight:700;font-size:1.1rem;" />
+        </div>
+        <button class="btn btn-secondary" id="join-btn">
+          <span>Join Room</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+        <p class="error-msg" id="join-error"></p>
+      </div>
+    </div>
+
+    <!-- How it works -->
+    <section class="how-it-works">
+      <h3>How it works</h3>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <p>Create a room &amp; share the code</p>
+        </div>
+        <div class="step-line"></div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <p>Load a YouTube link, URL, or local file</p>
+        </div>
+        <div class="step-line"></div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <p>Watch in sync with voice chat 🎉</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="js/index.js"></script>
+</body>
+</html>
