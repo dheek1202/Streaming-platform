@@ -122,6 +122,10 @@ socket.on('user-left', ({ id }) => {
   // Clean up peer connections
   const pc = peerConnections.get(id);
   if (pc) { pc.close(); peerConnections.delete(id); }
+  
+  // Remove video element if it exists
+  const videoEl = $(`video-${id}`);
+  if (videoEl) videoEl.parentElement.remove();
 });
 
 socket.on('host-changed', ({ newHost, username }) => {
@@ -235,41 +239,36 @@ async function streamLocalToPeer(peerId, file) {
   peerConnections.set(peerId, pc);
 
   pc.onicecandidate = (e) => {
-    if (e.candidate) socket.emit('rtc-ice', { to: peerId, candidate: e.candidate });
+    if (e.candidate) socket.emit('rtc-ice', { to: peerId, type: 'file', candidate: e.candidate });
   };
 
   const sender = new LocalVideoSender(file, [{ id: peerId, pc }], (pct) => {
     transferStatus.textContent = `Sending to ${users.find(u=>u.id===peerId)?.username||'peer'}: ${pct}%`;
     if (pct === 100) setTimeout(() => { transferStatus.textContent = 'Sent!'; }, 2000);
   });
+  videoSenders.set(peerId, sender);
 
   // Offer
   const offer = await pc.createOffer({ offerToReceiveAudio: false, offerToReceiveVideo: false });
   await pc.setLocalDescription(offer);
-  socket.emit('rtc-offer', { to: peerId, offer });
-
-  // Wait for answer then send
-  socket.once('rtc-answer', async ({ from, answer }) => {
-    if (from !== peerId) return;
-    await pc.setRemoteDescription(new RTCSessionDescription(answer));
-    sender.send().catch(console.error);
-  });
+  socket.emit('rtc-offer', { to: peerId, type: 'file', offer });
 }
 
 // Guest receives DataChannel from host
-socket.on('rtc-offer', async ({ from, offer }) => {
+socket.on('rtc-offer', async ({ from, type, offer }) => {
+  if (type !== 'file') return;
   // Check if this might be a video stream offer (host sending local video)
   const pc = new RTCPeerConnection(ICE_CONFIG);
   peerConnections.set(from, pc);
 
   pc.onicecandidate = (e) => {
-    if (e.candidate) socket.emit('rtc-ice', { to: from, candidate: e.candidate });
+    if (e.candidate) socket.emit('rtc-ice', { to: from, type: 'file', candidate: e.candidate });
   };
 
   await pc.setRemoteDescription(new RTCSessionDescription(offer));
   const answer = await pc.createAnswer();
   await pc.setLocalDescription(answer);
-  socket.emit('rtc-answer', { to: from, answer });
+  socket.emit('rtc-answer', { to: from, type: 'file', answer });
 
   // Set up receiver
   const receiver = new LocalVideoReceiver(
@@ -287,13 +286,25 @@ socket.on('rtc-offer', async ({ from, offer }) => {
   videoReceivers.set(from, receiver);
 });
 
-socket.on('rtc-ice', async ({ from, candidate }) => {
-  const pc = peerConnections.get(from);
-  if (pc && candidate) {
-    try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch {}
+socket.on('rtc-answer', async ({ from, type, answer }) => {
+  if (type === 'file') {
+    const pc = peerConnections.get(from);
+    const sender = videoSenders.get(from);
+    if (pc && answer) {
+      await pc.setRemoteDescription(new RTCSessionDescription(answer));
+      if (sender) sender.send().catch(console.error);
+    }
   }
-  // Also forward to voice
-  if (voiceChat) voiceChat._bindSocketEvents(); // already bound
+});
+
+socket.on('rtc-ice', async ({ from, type, candidate }) => {
+  if (type === 'file') {
+    const pc = peerConnections.get(from);
+    if (pc && candidate) {
+      try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch {}
+    }
+  }
+  // MediaChat handles its own ice candidates in voice.js
 });
 
 // ── Playback controls (host) ───────────────────────────────────
@@ -445,11 +456,26 @@ function updateUI() {
   userCountEl.textContent = `${count} viewer${count !== 1 ? 's' : ''}`;
 }
 
-// ── Voice Chat ─────────────────────────────────────────────────
+// ── Video / Voice Chat ─────────────────────────────────────────
 $('voice-join-btn').addEventListener('click', async () => {
-  voiceChat = new VoiceChat(socket, myId);
+  voiceChat = new MediaChat(socket, myId);
+  
+  voiceChat.onLocalStream = (stream) => {
+    addVideoToGrid(myId, 'You', stream, true);
+  };
+  
+  voiceChat.onRemoteStream = (peerId, stream) => {
+    const user = users.find(u => u.id === peerId);
+    if (user) addVideoToGrid(peerId, user.username, stream, false);
+  };
+  
+  voiceChat.onPeerClosed = (peerId) => {
+    const videoEl = $(`video-${peerId}`);
+    if (videoEl) videoEl.parentElement.remove();
+  };
+
   const ok = await voiceChat.start();
-  if (!ok) { alert('Microphone access denied. Please allow microphone access in your browser.'); return; }
+  if (!ok) { alert('Camera/Microphone access denied. Please allow access in your browser.'); return; }
   $('voice-join-btn').style.display = 'none';
   $('voice-controls').style.display = 'flex';
   // Initiate calls to all current users
@@ -471,12 +497,41 @@ $('mic-btn').addEventListener('click', () => {
   renderPeople();
 });
 
+$('cam-btn').addEventListener('click', () => {
+  if (!voiceChat) return;
+  const cameraOff = voiceChat.toggleCamera();
+  const camBtn = $('cam-btn');
+  camBtn.classList.toggle('cam-off', cameraOff);
+  $('cam-on').style.display  = cameraOff ? 'none'  : 'block';
+  $('cam-off').style.display = cameraOff ? 'block' : 'none';
+  $('cam-label').textContent = cameraOff ? 'Cam On' : 'Cam Off';
+});
+
 $('voice-leave-btn').addEventListener('click', () => {
   if (voiceChat) { voiceChat.stop(); voiceChat = null; }
   $('voice-join-btn').style.display = 'block';
   $('voice-controls').style.display = 'none';
-  addSystemMsg('You left voice chat');
+  $('video-grid').innerHTML = ''; // clear videos
+  addSystemMsg('You left the video chat');
 });
+
+function addVideoToGrid(id, name, stream, isLocal) {
+  let cell = $(`video-cell-${id}`);
+  if (!cell) {
+    cell = document.createElement('div');
+    cell.id = `video-cell-${id}`;
+    cell.className = 'video-cell';
+    cell.innerHTML = `
+      <video id="video-${id}" autoplay playsinline ${isLocal ? 'muted' : ''}></video>
+      <div class="video-label">${escHtml(name)}</div>
+    `;
+    $('video-grid').appendChild(cell);
+  }
+  const videoEl = $(`video-${id}`);
+  if (videoEl.srcObject !== stream) {
+    videoEl.srcObject = stream;
+  }
+}
 
 // ── Copy room code ─────────────────────────────────────────────
 $('copy-code-btn').addEventListener('click', () => {

@@ -117,9 +117,9 @@ io.on('connection', (socket) => {
   });
 
   // ── WebRTC Signaling (voice + data) ──────────────────────────
-  socket.on('rtc-offer',  ({ to, offer })     => io.to(to).emit('rtc-offer',  { from: socket.id, fromUser: myUser?.username, offer }));
-  socket.on('rtc-answer', ({ to, answer })    => io.to(to).emit('rtc-answer', { from: socket.id, answer }));
-  socket.on('rtc-ice',    ({ to, candidate }) => io.to(to).emit('rtc-ice',    { from: socket.id, candidate }));
+  socket.on('rtc-offer',  ({ to, type, offer })     => io.to(to).emit('rtc-offer',  { from: socket.id, type, fromUser: myUser?.username, offer }));
+  socket.on('rtc-answer', ({ to, type, answer })    => io.to(to).emit('rtc-answer', { from: socket.id, type, answer }));
+  socket.on('rtc-ice',    ({ to, type, candidate }) => io.to(to).emit('rtc-ice',    { from: socket.id, type, candidate }));
 
   // ── Mute toggle ───────────────────────────────────────────────
   socket.on('mute-toggle', ({ muted }) => {

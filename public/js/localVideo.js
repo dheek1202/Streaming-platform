@@ -17,14 +17,9 @@ class LocalVideoSender {
     this.peers = peers; // [{id, pc}]
     this.onProgress = onProgress;
     this.channels = new Map();
-  }
-
-  async send() {
-    const meta = JSON.stringify({ name: this.file.name, size: this.file.size, type: this.file.type });
-    const totalChunks = Math.ceil(this.file.size / CHUNK_SIZE);
-
-    // Open data channels to each peer
-    const openPromises = this.peers.map(({ id, pc }) => {
+    
+    // Create data channels immediately so they are included in the WebRTC offer
+    this.openPromises = this.peers.map(({ id, pc }) => {
       return new Promise((resolve) => {
         const dc = pc.createDataChannel('video-stream-' + id, { ordered: true });
         dc.binaryType = 'arraybuffer';
@@ -32,8 +27,14 @@ class LocalVideoSender {
         dc.onerror = (e) => { console.error('DC error', e); resolve(null); };
       });
     });
+  }
 
-    const channels = (await Promise.all(openPromises)).filter(Boolean);
+  async send() {
+    const meta = JSON.stringify({ name: this.file.name, size: this.file.size, type: this.file.type });
+    const totalChunks = Math.ceil(this.file.size / CHUNK_SIZE);
+
+    // Wait for channels to open
+    const channels = (await Promise.all(this.openPromises)).filter(Boolean);
     if (channels.length === 0) return;
 
     // Send metadata header
@@ -54,6 +55,9 @@ class LocalVideoSender {
       }
 
       this.onProgress(Math.round(((i + 1) / totalChunks) * 100));
+      
+      // Yield to the main thread to prevent lagging video chats
+      if (i % 10 === 0) await new Promise(r => setTimeout(r, 0));
     }
 
     // Done signal
